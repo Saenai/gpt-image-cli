@@ -1,4 +1,4 @@
-"""Generate or edit one GPT Image and print its saved path."""
+"""Generate or edit one image. Save the final PNG without streaming previews and print its path."""
 
 import argparse
 import base64
@@ -50,11 +50,11 @@ def generate(argv):
                         help="Local reference images for editing, in input order.\nOmit to generate from text.")
     parser.add_argument("--model", metavar="ID", default="gpt-image-2.6-sunburst",
                         help="Any supported Image API model ID.\nDefault: %(default)s (detail).\nFor speed: gpt-image-2.6-flare.")
-    parser.add_argument("--size", help="auto or WIDTHxHEIGHT, e.g. 1024x1024, 1536x1024,\nor 1024x1536. Omit for the API default.")
-    parser.add_argument("--quality", help="GPT Image 2.6: auto, low, medium, high, xhigh, max.\nOmit for the API default.")
-    parser.add_argument("--complexity", help="Planning effort: low, medium, or high. Omit for model default.")
-    parser.add_argument("--background", help="auto, opaque, or transparent (model-dependent).")
-    parser.add_argument("--moderation", help="auto or low. Omit for the API default (auto).")
+    parser.add_argument("--size", help="auto (default) or WIDTHxHEIGHT, e.g. 1024x1024,\n1536x1024, or 1024x1536.")
+    parser.add_argument("--quality", help="GPT Image 2.6: auto (default), low, medium, high, xhigh, max.")
+    parser.add_argument("--complexity", help="Planning effort: low, medium, or high (default on GPT Image 2.6).")
+    parser.add_argument("--background", help="GPT Image 2.6: auto (default), opaque, or transparent.")
+    parser.add_argument("--moderation", help="auto (standard filtering, default) or low (less restrictive).")
     parser.add_argument("--output-dir", type=Path, default=Path.cwd(),
                         help="Where to save the PNG (default: current directory).\nCreated if missing.")
     parser.add_argument("--name", metavar="FILENAME",
