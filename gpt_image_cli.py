@@ -5,13 +5,35 @@ import base64
 import os
 import sys
 from contextlib import ExitStack, redirect_stderr
-from pathlib import Path
+from itertools import count
+from pathlib import Path, PureWindowsPath
 from tempfile import NamedTemporaryFile
 
 
 class Parser(argparse.ArgumentParser):
     def error(self, message):
         raise ValueError(message)  # An invalid invocation also returns NO_IMAGE.
+
+
+def png_stem(name):
+    stem = name[:-4] if name.lower().endswith(".png") else name
+    if (not stem or stem.strip(" .") != stem
+            or any(ord(c) < 32 or c in '<>:"/\\|?*' for c in stem)
+            or PureWindowsPath(stem + ".png").is_reserved()):
+        raise ValueError("Expected a filename without a directory")
+    return stem
+
+
+def open_output(directory, stem):
+    if stem is None:
+        file = NamedTemporaryFile(dir=directory, prefix="gpt-image-", suffix=".png", delete=False)
+        return file, Path(file.name)
+    for i in count(1):
+        path = directory / (f"{stem}.png" if i == 1 else f"{stem}-{i}.png")
+        try:
+            return path.open("xb"), path
+        except FileExistsError:
+            continue
 
 
 def generate(argv):
@@ -25,7 +47,10 @@ def generate(argv):
     parser.add_argument("--quality", help="GPT Image 2.6: auto, low, medium, high, xhigh, max.\nOmit for the API default.")
     parser.add_argument("--output-dir", type=Path, default=Path.cwd(),
                         help="Where to save the PNG (default: current directory).\nCreated if missing.")
+    parser.add_argument("--name", metavar="FILENAME",
+                        help="Output filename, with or without .png.\nAdds a number if the name is taken.")
     args = parser.parse_intermixed_args(argv)
+    stem = png_stem(args.name) if args.name is not None else None
 
     source = sys.stdin.buffer.read() if args.prompt_file == "-" else Path(args.prompt_file).read_bytes()
     prompt = source.decode("utf-8-sig")
@@ -51,8 +76,7 @@ def generate(argv):
             and image.endswith(b"\0\0\0\0IEND\xaeB`\x82")):
         raise ValueError("No PNG image")
     # Exclusive creation: simultaneous runs cannot overwrite one another.
-    file = NamedTemporaryFile(dir=dest, prefix="gpt-image-", suffix=".png", delete=False)
-    path = Path(file.name)
+    file, path = open_output(dest, stem)
     try:
         with file:
             file.write(image)

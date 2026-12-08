@@ -77,7 +77,7 @@ class ImageCommand(unittest.TestCase):
         result = self.cli("--help", with_key=False)
         self.assertEqual((result.returncode, result.stderr, self.api.calls), (0, "", []))
         for example in ("--model", "gpt-image-2.6-sunburst", "gpt-image-2.6-flare",
-                        "--size", "1024x1536", "--quality", "low", "xhigh", "max", "--output-dir"):
+                        "--size", "1024x1536", "--quality", "low", "xhigh", "max", "--output-dir", "--name"):
             self.assertIn(example, result.stdout)
 
     def test_generate_utf8_preserves_bytes_and_existing_files(self):
@@ -121,6 +121,24 @@ class ImageCommand(unittest.TestCase):
         self.assertEqual(images, [("image[]", "second.png", PNG), ("image[]", "first.png", PNG)])
         self.assertEqual([fields[k] for k in ("prompt", "model", "size", "quality")],
                          ["雲を描く", *options])
+
+    def test_named_output_is_png_and_keeps_existing_files(self):
+        out = self.cwd / "renders"
+        first = self.saved(self.cli("-", "--output-dir", str(out), "--name", "封面"), out)
+        self.assertEqual(first.name, "封面.png")
+        first.write_bytes(b"existing")
+        second = self.saved(self.cli("-", "--output-dir", str(out), "--name", "封面.PNG"), out)
+        self.assertEqual(second.name, "封面-2.png")
+        self.assertEqual(first.read_bytes(), b"existing")
+        self.assertEqual(len(self.api.calls), 2)
+
+    def test_invalid_names_fail_before_the_request(self):
+        for name in ("", ".", "..", ".png", "../escape", r"folder\escape", "NUL", "bad:name"):
+            with self.subTest(name=name):
+                result = self.cli("-", "--name", name)
+                self.assertEqual((result.returncode, result.stdout, result.stderr),
+                                 (1, "NO_IMAGE\n", ""))
+        self.assertEqual(self.api.calls, [])
 
     def test_local_failure_is_quiet_and_makes_no_request(self):
         result = self.cli("missing.txt")
