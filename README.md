@@ -1,26 +1,24 @@
 # gpt-image-cli
 
-把提示词交给 OpenAI 的 GPT Image 模型。拿到图时，`gpt-image` 保存原图并打印本地路径；没拿到图就打印 `NO_IMAGE`。
+Generate or edit one image with OpenAI GPT Image. The command saves the original PNG and prints its absolute path, or prints `NO_IMAGE`.
 
-## 安装
+## Install
 
-需要 Python 3.10 或更新版本。从仓库根目录运行 `python -m pip install .`（Windows 也可用 `py -m pip install .`）。安装会带上官方 `openai` Python 包，并在当前 Python 环境中提供 `gpt-image` 命令。运行时从环境变量 `OPENAI_API_KEY` 读取密钥，无需写入提示词或 skill。
+With Python 3.10 or newer, run `python -m pip install .` from this repository (`py -m pip install .` also works on Windows). Set `OPENAI_API_KEY` in the environment where the command runs.
 
-## 用法
+## Use
 
-把提示词存为 UTF‑8 文本文件，然后从希望保存图片的目录运行：
+Write your prompt in a UTF-8 text file:
 
 ```sh
 gpt-image prompt.txt
 gpt-image edit.txt "original photo.png" reference.png
 ```
 
-不传参考图就生成新图；传入图片则按提示词编辑或参考这些图。提示词也能从标准输入读取，把文件名换成 `-` 即可。
+Without input images, the command generates a new image. With input images, it sends them to the edit endpoint in the given order. Use `-` instead of the prompt file to read from stdin. Images are saved to the current directory by default. See [Options](skills/gpt-image/OPTIONS.md) or run `gpt-image --help`.
 
-每次请求一张图，默认存到当前工作目录。用 `--output-dir DIR` 改目录。模型、尺寸和画质都可省略；需要指定时，见[参数速查与多图参考示例](skills/gpt-image/OPTIONS.md)。也可以通过 Python 直接运行仓库中的 `gpt_image_cli.py`，参数相同。
+The command exits with `0` when it saves an image and `1` when it prints `NO_IMAGE`. It does not retry automatically. `NO_IMAGE` describes the local result; it does not tell you whether the request was billed.
 
-**返回值只有两种：** 成功时输出图片的绝对路径，退出码为 `0`；没有图片可用时输出 `NO_IMAGE`，退出码为 `1`。工具不会自动重发。连接中断也可能返回 `NO_IMAGE`，它只描述本地结果，不能用来判断服务端是否计费。
+## Use with an agent
 
-## 给 agent 使用
-
-把 [`skills/gpt-image/`](skills/gpt-image/) 整个目录放进 agent 已有的 skills 目录，让 `gpt-image` 在它的 PATH 中可用即可。没有 skill 加载功能的环境也能直接运行同一条命令。
+Copy [`skills/gpt-image/`](skills/gpt-image/) into the agent’s skills directory and make `gpt-image` available on its PATH. You can also run the same command without a skill, or invoke `python gpt_image_cli.py` directly.
