@@ -77,7 +77,8 @@ class ImageCommand(unittest.TestCase):
         result = self.cli("--help", with_key=False)
         self.assertEqual((result.returncode, result.stderr, self.api.calls), (0, "", []))
         for example in ("--model", "gpt-image-2.6-sunburst", "gpt-image-2.6-flare",
-                        "--size", "1024x1536", "--quality", "low", "xhigh", "max", "--output-dir", "--name"):
+                        "--size", "1024x1536", "--quality", "low", "xhigh", "max", "--output-dir", "--name",
+                        "--complexity", "--background", "--moderation"):
             self.assertIn(example, result.stdout)
 
     def test_generate_utf8_preserves_bytes_and_existing_files(self):
@@ -96,6 +97,18 @@ class ImageCommand(unittest.TestCase):
             self.assertEqual(data["model"], "gpt-image-2.6-sunburst")
             self.assertNotIn("quality", data)
             self.assertNotIn("size", data)
+            for field in ("complexity", "background", "moderation"):
+                self.assertNotIn(field, data)
+
+    def test_generate_passes_extra_options(self):
+        result = self.cli("-", "--complexity", "high", "--background", "transparent",
+                          "--moderation", "low")
+        self.saved(result, self.cwd)
+        [(endpoint, _, body)] = self.api.calls
+        self.assertEqual(endpoint, "/v1/images/generations")
+        data = json.loads(body)
+        self.assertEqual([data[key] for key in ("complexity", "background", "moderation")],
+                         ["high", "transparent", "low"])
 
     def test_edit_stdin_ordered_references_and_options(self):
         for name in ["first.png", "second.png"]:
@@ -104,7 +117,8 @@ class ImageCommand(unittest.TestCase):
         # Deliberately unlisted values: the provider, not a local enum, decides validity.
         options = ("gpt-image-future-test", "1792x1280", "future-quality")
         result = self.cli("-", "second.png", "first.png", "--model", options[0],
-                          "--size", options[1], "--quality", options[2], "--output-dir", str(out))
+                          "--size", options[1], "--quality", options[2], "--output-dir", str(out),
+                          "--complexity", "medium", "--background", "opaque", "--moderation", "auto")
         self.saved(result, out)
         [(endpoint, ctype, body)] = self.api.calls
         self.assertEqual(endpoint, "/v1/images/edits")
@@ -121,6 +135,8 @@ class ImageCommand(unittest.TestCase):
         self.assertEqual(images, [("image[]", "second.png", PNG), ("image[]", "first.png", PNG)])
         self.assertEqual([fields[k] for k in ("prompt", "model", "size", "quality")],
                          ["雲を描く", *options])
+        self.assertEqual([fields[key] for key in ("complexity", "background", "moderation")],
+                         ["medium", "opaque", "auto"])
 
     def test_named_output_is_png_and_keeps_existing_files(self):
         out = self.cwd / "renders"

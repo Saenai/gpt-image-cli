@@ -52,6 +52,9 @@ def generate(argv):
                         help="Any supported Image API model ID.\nDefault: %(default)s (detail).\nFor speed: gpt-image-2.6-flare.")
     parser.add_argument("--size", help="auto or WIDTHxHEIGHT, e.g. 1024x1024, 1536x1024,\nor 1024x1536. Omit for the API default.")
     parser.add_argument("--quality", help="GPT Image 2.6: auto, low, medium, high, xhigh, max.\nOmit for the API default.")
+    parser.add_argument("--complexity", help="Planning effort: low, medium, or high. Omit for model default.")
+    parser.add_argument("--background", help="auto, opaque, or transparent (model-dependent).")
+    parser.add_argument("--moderation", help="auto or low. Omit for the API default (auto).")
     parser.add_argument("--output-dir", type=Path, default=Path.cwd(),
                         help="Where to save the PNG (default: current directory).\nCreated if missing.")
     parser.add_argument("--name", metavar="FILENAME",
@@ -69,6 +72,11 @@ def generate(argv):
     from openai import OpenAI
 
     options = {k: v for k, v in (("size", args.size), ("quality", args.quality)) if v is not None}
+    # Forward optional API fields even when using an older SDK.
+    extra = {key: getattr(args, key) for key in ("complexity", "background", "moderation")
+             if getattr(args, key) is not None}
+    if extra:
+        options["extra_body"] = extra
     with ExitStack() as stack:
         refs = [stack.enter_context(path.open("rb")) for path in args.references]
         client = stack.enter_context(OpenAI(max_retries=0))

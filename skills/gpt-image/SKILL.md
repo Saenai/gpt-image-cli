@@ -5,6 +5,6 @@ description: Generate an image from a prompt, optionally using local images as r
 
 Save the prompt as a UTF-8 text file. Run `gpt-image "prompt.txt"`, appending each reference image path as a separate argument if needed.
 
-Choose `--model`, `--size`, or `--quality` when they serve the image; otherwise use the defaults. See [Options](OPTIONS.md) for values and examples.
+Use the defaults unless the image calls for specific settings. See [Options](OPTIONS.md) for available flags.
 
 Open the returned path to see the image. `NO_IMAGE` means there is no image to use from this run.
