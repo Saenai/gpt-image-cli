@@ -1,0 +1,8 @@
+.venv/
+.env
+.env.*
+__pycache__/
+*.egg-info/
+build/
+dist/
+gpt-image-*.png
