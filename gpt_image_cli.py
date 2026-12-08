@@ -15,13 +15,16 @@ class Parser(argparse.ArgumentParser):
 
 
 def generate(argv):
-    parser = Parser(prog="gpt-image", description=__doc__)
+    parser = Parser(prog="gpt-image", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("prompt_file", metavar="PROMPT_FILE|-", help="UTF-8 prompt file, or - for stdin")
-    parser.add_argument("references", metavar="REFERENCE", type=Path, nargs="*")
-    parser.add_argument("--model", default="gpt-image-2.6-sunburst")
-    parser.add_argument("--size")
-    parser.add_argument("--quality")
-    parser.add_argument("--output-dir", type=Path, default=Path.cwd())
+    parser.add_argument("references", metavar="REFERENCE", type=Path, nargs="*",
+                        help="Local reference images for editing, in input order.\nOmit to generate from text.")
+    parser.add_argument("--model", metavar="ID", default="gpt-image-2.6-sunburst",
+                        help="Any supported Image API model ID.\nDefault: %(default)s (detail).\nFor speed: gpt-image-2.6-flare.")
+    parser.add_argument("--size", help="auto or WIDTHxHEIGHT, e.g. 1024x1024, 1536x1024,\nor 1024x1536. Omit for the API default.")
+    parser.add_argument("--quality", help="GPT Image 2.6: auto, low, medium, high, xhigh, max.\nOmit for the API default.")
+    parser.add_argument("--output-dir", type=Path, default=Path.cwd(),
+                        help="Where to save the PNG (default: current directory).\nCreated if missing.")
     args = parser.parse_intermixed_args(argv)
 
     source = sys.stdin.buffer.read() if args.prompt_file == "-" else Path(args.prompt_file).read_bytes()

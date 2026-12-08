@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gpt-image-cli"
-version = "0.1.0"
+version = "0.1.1"
 description = "Generate an image with OpenAI and print its local path."
 requires-python = ">=3.10"
 dependencies = ["openai>=2.0.0"]
@@ -16,4 +16,4 @@ gpt-image = "gpt_image_cli:main"
 py-modules = ["gpt_image_cli"]
 
 [tool.setuptools.data-files]
-"share/gpt-image-cli/skills/gpt-image" = ["skills/gpt-image/SKILL.md"]
+"share/gpt-image-cli/skills/gpt-image" = ["skills/gpt-image/SKILL.md", "skills/gpt-image/OPTIONS.md"]

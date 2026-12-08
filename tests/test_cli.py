@@ -51,11 +51,13 @@ class ImageCommand(unittest.TestCase):
         self.addCleanup(thread.join)
         self.addCleanup(self.api.shutdown)
 
-    def cli(self, *args, prompt="雲を描く"):
+    def cli(self, *args, prompt="雲を描く", with_key=True):
         # Do not inherit API keys, SDK logs, or an alternate provider from the host.
         keys = ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR")
         env = {k: os.environ[k] for k in keys if k in os.environ}
-        env.update(OPENAI_API_KEY="offline-fixture", PYTHONIOENCODING="ascii", NO_PROXY="127.0.0.1",
+        if with_key:
+            env["OPENAI_API_KEY"] = "offline-fixture"
+        env.update(PYTHONIOENCODING="ascii", NO_PROXY="127.0.0.1",
                    OPENAI_BASE_URL=f"http://127.0.0.1:{self.api.server_port}/v1",
                    HTTP_PROXY="http://127.0.0.1:1", HTTPS_PROXY="http://127.0.0.1:1")
         return subprocess.run([sys.executable, str(CLI), *args], cwd=self.cwd, env=env,
@@ -71,6 +73,13 @@ class ImageCommand(unittest.TestCase):
         self.assertEqual(path.read_bytes(), PNG)
         return path
 
+    def test_help_is_an_offline_parameter_reference(self):
+        result = self.cli("--help", with_key=False)
+        self.assertEqual((result.returncode, result.stderr, self.api.calls), (0, "", []))
+        for example in ("--model", "gpt-image-2.6-sunburst", "gpt-image-2.6-flare",
+                        "--size", "1024x1536", "--quality", "low", "xhigh", "max", "--output-dir"):
+            self.assertIn(example, result.stdout)
+
     def test_generate_utf8_preserves_bytes_and_existing_files(self):
         prompt = "冬の街。\n一盏灯。"
         (self.cwd / "指示 file.txt").write_text(prompt, encoding="utf-8")
@@ -84,7 +93,7 @@ class ImageCommand(unittest.TestCase):
             self.assertIn("application/json", content_type)
             data = json.loads(body)
             self.assertEqual(data["prompt"], prompt)
-            self.assertTrue(data["model"])
+            self.assertEqual(data["model"], "gpt-image-2.6-sunburst")
             self.assertNotIn("quality", data)
             self.assertNotIn("size", data)
 
@@ -92,8 +101,10 @@ class ImageCommand(unittest.TestCase):
         for name in ["first.png", "second.png"]:
             (self.cwd / name).write_bytes(PNG)
         out = self.cwd / "新 图 🌸"  # Legacy redirected stdout still has to return a UTF-8 path.
-        result = self.cli("-", "second.png", "first.png", "--model", "test-model",
-                          "--size", "1024x1024", "--quality", "low", "--output-dir", str(out))
+        # Deliberately unlisted values: the provider, not a local enum, decides validity.
+        options = ("gpt-image-future-test", "1792x1280", "future-quality")
+        result = self.cli("-", "second.png", "first.png", "--model", options[0],
+                          "--size", options[1], "--quality", options[2], "--output-dir", str(out))
         self.saved(result, out)
         [(endpoint, ctype, body)] = self.api.calls
         self.assertEqual(endpoint, "/v1/images/edits")
@@ -109,7 +120,7 @@ class ImageCommand(unittest.TestCase):
                 images.append((key, part.get_filename(), payload))
         self.assertEqual(images, [("image[]", "second.png", PNG), ("image[]", "first.png", PNG)])
         self.assertEqual([fields[k] for k in ("prompt", "model", "size", "quality")],
-                         ["雲を描く", "test-model", "1024x1024", "low"])
+                         ["雲を描く", *options])
 
     def test_local_failure_is_quiet_and_makes_no_request(self):
         result = self.cli("missing.txt")

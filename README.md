@@ -17,7 +17,7 @@ gpt-image edit.txt "original photo.png" reference.png
 
 不传参考图就生成新图；传入图片则按提示词编辑或参考这些图。提示词也能从标准输入读取，把文件名换成 `-` 即可。
 
-默认每次请求一张图，存到当前工作目录。可用 `--output-dir DIR` 改目录、`--model ID` 改模型（默认 `gpt-image-2.6-sunburst`）。`--size` 和 `--quality` 可按需指定；不指定时沿用 API 默认值。也可以通过 Python 直接运行仓库中的 `gpt_image_cli.py`，参数相同。
+每次请求一张图，默认存到当前工作目录。用 `--output-dir DIR` 改目录。模型、尺寸和画质都可省略；需要指定时，见[参数速查与多图参考示例](skills/gpt-image/OPTIONS.md)。也可以通过 Python 直接运行仓库中的 `gpt_image_cli.py`，参数相同。
 
 **返回值只有两种：** 成功时输出图片的绝对路径，退出码为 `0`；没有图片可用时输出 `NO_IMAGE`，退出码为 `1`。工具不会自动重发。连接中断也可能返回 `NO_IMAGE`，它只描述本地结果，不能用来判断服务端是否计费。
 
