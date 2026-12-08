@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import ntpath
 import os
 import sys
 from contextlib import ExitStack, redirect_stderr
@@ -15,11 +16,17 @@ class Parser(argparse.ArgumentParser):
         raise ValueError(message)  # An invalid invocation also returns NO_IMAGE.
 
 
+def windows_reserved(name):
+    if hasattr(ntpath, "isreserved"):
+        return ntpath.isreserved(name)
+    return PureWindowsPath(name).is_reserved()
+
+
 def png_stem(name):
     stem = name[:-4] if name.lower().endswith(".png") else name
     if (not stem or stem.strip(" .") != stem
             or any(ord(c) < 32 or c in '<>:"/\\|?*' for c in stem)
-            or PureWindowsPath(stem + ".png").is_reserved()):
+            or windows_reserved(stem + ".png")):
         raise ValueError("Expected a filename without a directory")
     return stem
 
