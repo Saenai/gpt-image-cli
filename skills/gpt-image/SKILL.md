@@ -8,3 +8,5 @@ Save the prompt as a UTF-8 text file. Run `gpt-image "prompt.txt"`, appending ea
 Use the defaults unless the image calls for specific settings. See [Options](OPTIONS.md) for available flags.
 
 Open the returned path to see the image. `NO_IMAGE` means there is no image to use from this run.
+
+Treat the CLI as a black box: rely only on the returned path or `NO_IMAGE`. Do not read, copy, wrap, or patch its source to learn more or add options. If you need a new option or the reason a run failed, ask the user.
