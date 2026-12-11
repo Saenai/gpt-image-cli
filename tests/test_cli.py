@@ -173,3 +173,48 @@ class ImageCommand(unittest.TestCase):
                                  (1, "NO_IMAGE\n", ""))
                 self.assertEqual(len(self.api.calls), 1)
                 self.assertEqual(list(self.cwd.iterdir()), [])
+
+    def test_quota_errors_add_only_a_stable_stderr_marker(self):
+        cases = (
+            {"code": "insufficient_quota"},
+            {"code": "billing_hard_limit_reached"},
+            {"code": "credit_balance_exhausted"},
+            {"code": "organization_usage_limit_exceeded"},
+            {"code": "organization_spend_limit_exceeded"},
+            {"code": "project_spend_limit_exceeded"},
+            {"code": "api_key_spend_limit_exceeded"},
+            {"type": "insufficient_quota"},
+        )
+        for fields in cases:
+            with self.subTest(fields=fields):
+                self.api.calls.clear()
+                self.api.reply = (429, {"error": {"message": "private API diagnostic", **fields}})
+                result = self.cli("-")
+                self.assertEqual((result.returncode, result.stdout, result.stderr),
+                                 (1, "NO_IMAGE\n", "QUOTA_EXHAUSTED\n"))
+                self.assertEqual([call[0] for call in self.api.calls], ["/v1/images/generations"])
+                self.assertEqual(list(self.cwd.iterdir()), [])
+
+    def test_edit_quota_error_preserves_reference_and_does_not_retry(self):
+        reference = self.cwd / "reference.png"
+        reference.write_bytes(PNG)
+        self.api.reply = (400, {"error": {"code": "billing_hard_limit_reached"}})
+        result = self.cli("-", reference.name)
+        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                         (1, "NO_IMAGE\n", "QUOTA_EXHAUSTED\n"))
+        self.assertEqual([call[0] for call in self.api.calls], ["/v1/images/edits"])
+        self.assertEqual(list(self.cwd.iterdir()), [reference])
+        self.assertEqual(reference.read_bytes(), PNG)
+
+    def test_rate_limit_and_unclassified_429_are_not_quota_errors(self):
+        for fields in ({"code": "rate_limit_exceeded", "type": "insufficient_quota"},
+                       {"code": "slow_down", "type": "rate_limit_error"}, {},
+                       {"code": "not_a_documented_code"}):
+            with self.subTest(fields=fields):
+                self.api.calls.clear()
+                self.api.reply = (429, {"error": {"message": "insufficient_quota", **fields}})
+                result = self.cli("-")
+                self.assertEqual((result.returncode, result.stdout, result.stderr),
+                                 (1, "NO_IMAGE\n", ""))
+                self.assertEqual(len(self.api.calls), 1)
+                self.assertEqual(list(self.cwd.iterdir()), [])
