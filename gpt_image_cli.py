@@ -11,6 +11,18 @@ from pathlib import Path, PureWindowsPath
 from tempfile import NamedTemporaryFile
 
 
+QUOTA_CODES = (
+    "insufficient_quota", "billing_hard_limit_reached",
+    "credit_balance_exhausted", "organization_usage_limit_exceeded",
+    "organization_spend_limit_exceeded", "project_spend_limit_exceeded",
+    "api_key_spend_limit_exceeded",
+)
+
+
+class QuotaExhausted(Exception):
+    pass
+
+
 class Parser(argparse.ArgumentParser):
     def error(self, message):
         raise ValueError(message)  # An invalid invocation also returns NO_IMAGE.
@@ -69,7 +81,7 @@ def generate(argv):
     dest = args.output_dir.resolve()
     dest.mkdir(parents=True, exist_ok=True)
 
-    from openai import OpenAI
+    from openai import APIStatusError, OpenAI
 
     options = {k: v for k, v in (("size", args.size), ("quality", args.quality)) if v is not None}
     # Forward optional API fields even when using an older SDK.
@@ -80,10 +92,16 @@ def generate(argv):
     with ExitStack() as stack:
         refs = [stack.enter_context(path.open("rb")) for path in args.references]
         client = stack.enter_context(OpenAI(max_retries=0))
-        if refs:
-            result = client.images.edit(image=refs, model=args.model, prompt=prompt, **options)
-        else:
-            result = client.images.generate(model=args.model, prompt=prompt, **options)
+        try:
+            if refs:
+                result = client.images.edit(image=refs, model=args.model, prompt=prompt, **options)
+            else:
+                result = client.images.generate(model=args.model, prompt=prompt, **options)
+        except APIStatusError as error:
+            # A specific code takes precedence over the broader error type.
+            if error.code in QUOTA_CODES or (error.code is None and error.type == "insufficient_quota"):
+                raise QuotaExhausted from None
+            raise
 
     image = base64.b64decode(result.data[0].b64_json, validate=True)
     # PNG is the Image API's default. Discard empty, mislabeled, or truncated data.
@@ -107,7 +125,9 @@ def main(argv=None):
     try:
         with open(os.devnull, "w") as quiet, redirect_stderr(quiet):
             path = generate(argv)
-    except (Exception, KeyboardInterrupt):
+    except (Exception, KeyboardInterrupt) as error:
+        if isinstance(error, QuotaExhausted):
+            print("QUOTA_EXHAUSTED", file=sys.stderr)
         print("NO_IMAGE")
         return 1
     print(path)

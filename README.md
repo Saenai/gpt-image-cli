@@ -19,6 +19,8 @@ Without input images, the command generates a new image. With input images, it s
 
 The command exits with `0` when it saves an image and `1` when it prints `NO_IMAGE`. It does not retry automatically. `NO_IMAGE` describes the local result; it does not tell you whether the request was billed.
 
+If the API explicitly reports exhausted credits, a usage quota, or a hard spend limit, the command also prints `QUOTA_EXHAUSTED` to stderr. Stdout and the exit code are unchanged. Temporary rate limits do not emit this marker.
+
 ## Use with an agent
 
 Copy [`skills/gpt-image/`](skills/gpt-image/) into the agent’s skills directory and make `gpt-image` available on its PATH. You can also run the same command without a skill, or invoke `python gpt_image_cli.py` directly.
