@@ -5,6 +5,7 @@ import base64
 import ntpath
 import os
 import sys
+from binascii import crc32
 from contextlib import ExitStack, redirect_stderr
 from itertools import count
 from pathlib import Path, PureWindowsPath
@@ -55,6 +56,55 @@ def open_output(directory, stem):
             continue
 
 
+def check_output(directory, stem):
+    # Open the actual target candidate before paying for a request. Leave no PNG while it runs.
+    file, path = open_output(directory, stem)
+    try:
+        file.close()
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def save_image(directory, stem, image):
+    try:
+        file, path = open_output(directory, stem)
+    except OSError:
+        if stem is None:
+            raise
+        # If the requested name became unusable during generation, try one random name.
+        file, path = open_output(directory, None)
+    try:
+        with file as output:
+            output.write(image)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    return path
+
+
+def intact_png(image):
+    """Check PNG chunk framing and checksums without decoding pixels."""
+    if not image.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"):
+        return False
+    data = memoryview(image)
+    offset = 8
+    has_idat = False
+    while offset + 12 <= len(data):
+        length = int.from_bytes(data[offset:offset + 4], "big")
+        end = offset + length + 12  # Length, type, payload and checksum.
+        if end > len(data):
+            return False
+        if crc32(data[offset + 4:end - 4]) != int.from_bytes(data[end - 4:end], "big"):
+            return False
+        kind = data[offset + 4:offset + 8]
+        if kind == b"IEND":
+            return length == 0 and end == len(data) and has_idat
+        if kind == b"IDAT" and length:
+            has_idat = True
+        offset = end
+    return False
+
+
 def generate(argv):
     parser = Parser(prog="gpt-image", description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("prompt_file", metavar="PROMPT_FILE|-", help="UTF-8 prompt file, or - for stdin")
@@ -80,6 +130,7 @@ def generate(argv):
         raise ValueError("Empty prompt")
     dest = args.output_dir.resolve()
     dest.mkdir(parents=True, exist_ok=True)
+    check_output(dest, stem)
 
     from openai import APIStatusError, OpenAI
 
@@ -104,19 +155,9 @@ def generate(argv):
             raise
 
     image = base64.b64decode(result.data[0].b64_json, validate=True)
-    # PNG is the Image API's default. Discard empty, mislabeled, or truncated data.
-    if not (image.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
-            and image.endswith(b"\0\0\0\0IEND\xaeB`\x82")):
+    if not intact_png(image):
         raise ValueError("No PNG image")
-    # Exclusive creation: simultaneous runs cannot overwrite one another.
-    file, path = open_output(dest, stem)
-    try:
-        with file:
-            file.write(image)
-    except BaseException:
-        path.unlink(missing_ok=True)
-        raise
-    return path
+    return save_image(dest, stem, image)
 
 
 def main(argv=None):
